@@ -1,0 +1,781 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HTMLプロキシ</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+JP:wght@400;500&display=swap');
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0e0f11;
+      --surface: #16181c;
+      --surface2: #1e2028;
+      --border: #2a2d35;
+      --border2: #383c47;
+      --text: #e2e4ea;
+      --text2: #8b90a0;
+      --text3: #555a6a;
+      --accent: #5b8df5;
+      --accent-dim: #1e2d4d;
+      --success: #3ecf8e;
+      --success-dim: #0d2a1e;
+      --warn: #f5a623;
+      --warn-dim: #2a1e0a;
+      --danger: #f55b5b;
+      --danger-dim: #2a0d0d;
+      --mono: 'IBM Plex Mono', monospace;
+      --sans: 'IBM Plex Sans JP', sans-serif;
+      --radius: 8px;
+    }
+
+    body {
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      padding: 14px 16px 12px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .logo {
+      font-family: var(--mono);
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text2);
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .logo-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--accent);
+    }
+
+    .url-row {
+      flex: 1;
+      display: flex;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    #url {
+      flex: 1;
+      background: var(--bg);
+      border: 1px solid var(--border2);
+      border-radius: var(--radius);
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 13px;
+      padding: 8px 12px;
+      outline: none;
+      transition: border-color 0.15s;
+      min-width: 0;
+    }
+
+    #url::placeholder { color: var(--text3); }
+    #url:focus { border-color: var(--accent); }
+
+    #goBtn {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: var(--radius);
+      font-family: var(--sans);
+      font-size: 13px;
+      font-weight: 500;
+      padding: 8px 18px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: opacity 0.15s;
+    }
+
+    #goBtn:hover { opacity: 0.85; }
+    #goBtn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .status-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 16px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      font-size: 12px;
+      font-family: var(--mono);
+      min-height: 36px;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .step {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      color: var(--text3);
+      transition: color 0.2s;
+    }
+
+    .step-icon {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--border2);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 9px;
+      transition: background 0.2s;
+      flex-shrink: 0;
+    }
+
+    .step.active { color: var(--accent); }
+    .step.active .step-icon { background: var(--accent-dim); color: var(--accent); }
+
+    .step.done { color: var(--success); }
+    .step.done .step-icon { background: var(--success-dim); color: var(--success); }
+
+    .step.error { color: var(--danger); }
+    .step.error .step-icon { background: var(--danger-dim); color: var(--danger); }
+
+    .step-sep { color: var(--border2); margin: 0 2px; }
+
+    #statusMsg {
+      margin-left: auto;
+      color: var(--text2);
+      font-size: 11px;
+      max-width: 60%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .error-panel {
+      display: none;
+      margin: 12px 16px;
+      border: 1px solid var(--danger);
+      border-radius: var(--radius);
+      background: var(--danger-dim);
+      overflow: hidden;
+    }
+
+    .error-panel.visible { display: block; }
+
+    .error-header {
+      padding: 9px 14px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--danger);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(245, 91, 91, 0.08);
+      border-bottom: 1px solid rgba(245, 91, 91, 0.2);
+    }
+
+    .error-body {
+      padding: 10px 14px;
+    }
+
+    .error-reason {
+      font-size: 13px;
+      color: var(--text);
+      margin-bottom: 6px;
+    }
+
+    .error-detail {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text2);
+      line-height: 1.6;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+
+    .hint-list {
+      margin-top: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .hint {
+      font-size: 12px;
+      color: var(--text2);
+      display: flex;
+      align-items: flex-start;
+      gap: 6px;
+    }
+
+    .hint::before { content: "→"; color: var(--text3); flex-shrink: 0; }
+
+    .frame-wrap {
+      flex: 1;
+      position: relative;
+      background: #fff;
+    }
+
+    #view {
+      width: 100%;
+      height: 100%;
+      min-height: calc(100vh - 90px);
+      border: none;
+      display: block;
+    }
+
+    .spinner {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border: 1.5px solid var(--accent-dim);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .tag {
+      font-family: var(--mono);
+      font-size: 10px;
+      padding: 2px 7px;
+      border-radius: 4px;
+      background: var(--accent-dim);
+      color: var(--accent);
+      letter-spacing: 0.03em;
+    }
+
+    .proxy-switcher {
+      display: flex;
+      gap: 4px;
+      align-items: center;
+      flex-shrink: 0;
+    }
+
+    .proxy-btn {
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 4px 10px;
+      border-radius: 5px;
+      border: 1px solid var(--border2);
+      background: transparent;
+      color: var(--text3);
+      cursor: pointer;
+      transition: all 0.15s;
+      white-space: nowrap;
+      line-height: 1;
+    }
+
+    .proxy-btn:hover { border-color: var(--accent); color: var(--text2); }
+
+    .proxy-btn.active {
+      background: var(--accent-dim);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    /* YouTube player */
+    #ytPanel {
+      display: none;
+      flex-direction: column;
+      flex: 1;
+      background: #000;
+    }
+
+    #ytPanel.visible { display: flex; }
+
+    .yt-player-wrap {
+      position: relative;
+      width: 100%;
+      padding-top: 56.25%;
+      background: #000;
+      flex-shrink: 0;
+    }
+
+    .yt-player-wrap iframe {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      border: none;
+    }
+
+    .yt-info {
+      padding: 14px 18px;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .yt-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-family: var(--mono);
+      font-size: 10px;
+      color: #ff4444;
+      background: rgba(255,68,68,0.12);
+      border: 1px solid rgba(255,68,68,0.25);
+      border-radius: 4px;
+      padding: 3px 8px;
+      width: fit-content;
+    }
+
+    .yt-vid-id {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--text2);
+    }
+
+    .yt-note {
+      font-size: 11px;
+      color: var(--text3);
+      line-height: 1.6;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-dot"></div>
+    proxy
+  </div>
+  <div class="url-row">
+    <input id="url" type="url" placeholder="https://example.com" autocomplete="off" spellcheck="false" />
+    <button id="goBtn" onclick="loadPage()">開く</button>
+  </div>
+  <div class="proxy-switcher">
+    <button class="proxy-btn active" id="btn-allorigins" onclick="setProxy('allorigins')">allorigins.win</button>
+    <button class="proxy-btn" id="btn-corsproxy" onclick="setProxy('corsproxy')">corsproxy.io</button>
+  </div>
+</header>
+
+<div class="status-bar">
+  <div class="step" id="step-input">
+    <div class="step-icon">1</div>
+    URL解析
+  </div>
+  <span class="step-sep">›</span>
+  <div class="step" id="step-fetch">
+    <div class="step-icon">2</div>
+    フェッチ
+  </div>
+  <span class="step-sep">›</span>
+  <div class="step" id="step-parse">
+    <div class="step-icon">3</div>
+    HTML処理
+  </div>
+  <span class="step-sep">›</span>
+  <div class="step" id="step-render">
+    <div class="step-icon">4</div>
+    描画
+  </div>
+  <span id="statusMsg">URLを入力して「開く」を押してください</span>
+</div>
+
+<div class="error-panel" id="errorPanel">
+  <div class="error-header">
+    <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="7" cy="7" r="6.5" stroke="currentColor"/><line x1="7" y1="4" x2="7" y2="7.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="7" cy="10" r="0.75" fill="currentColor"/></svg>
+    読み込みエラー
+  </div>
+  <div class="error-body">
+    <div class="error-reason" id="errReason">—</div>
+    <div class="error-detail" id="errDetail"></div>
+    <div class="hint-list" id="hintList"></div>
+  </div>
+</div>
+
+<div class="frame-wrap" id="frameWrap">
+  <iframe id="view" sandbox="allow-scripts allow-same-origin allow-forms allow-popups"></iframe>
+</div>
+
+<div id="ytPanel">
+  <div class="yt-player-wrap">
+    <iframe id="ytFrame" allowfullscreen allow="autoplay; encrypted-media; picture-in-picture"></iframe>
+  </div>
+  <div class="yt-info">
+    <div class="yt-badge">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M23.5 6.19a3.02 3.02 0 00-2.13-2.14C19.5 3.6 12 3.6 12 3.6s-7.5 0-9.37.45A3.02 3.02 0 00.5 6.19C.06 8.07 0 12 0 12s.06 3.93.5 5.81a3.02 3.02 0 002.13 2.14C4.5 20.4 12 20.4 12 20.4s7.5 0 9.37-.45a3.02 3.02 0 002.13-2.14C23.94 15.93 24 12 24 12s-.06-3.93-.5-5.81zM9.75 15.52V8.48L15.82 12l-6.07 3.52z"/></svg>
+      YouTube モード
+    </div>
+    <div class="yt-vid-id">動画ID: <span id="ytVidId">—</span></div>
+    <div class="yt-note">公式 IFrame API で埋め込み再生しています。年齢制限・非公開・埋め込み禁止の動画は再生できません。</div>
+  </div>
+</div>
+
+<script>
+const PROXIES = {
+  allorigins: { url: "https://api.allorigins.win/raw?url=", encode: true },
+  corsproxy:  { url: "https://corsproxy.io/?url=",         encode: true },
+};
+
+let currentProxy = "allorigins";
+
+function setProxy(key) {
+  currentProxy = key;
+  document.querySelectorAll(".proxy-btn").forEach(b => b.classList.remove("active"));
+  document.getElementById("btn-" + key).classList.add("active");
+}
+
+function getProxyUrl(targetUrl) {
+  const p = PROXIES[currentProxy];
+  return p.url + (p.encode ? encodeURIComponent(targetUrl) : targetUrl);
+}
+
+function setStep(id, state) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.className = "step " + (state || "");
+  const icon = el.querySelector(".step-icon");
+  if (state === "active") {
+    icon.innerHTML = '<div class="spinner"></div>';
+  } else if (state === "done") {
+    icon.innerHTML = "✓";
+  } else if (state === "error") {
+    icon.innerHTML = "✕";
+  } else {
+    const num = { "step-input": "1", "step-fetch": "2", "step-parse": "3", "step-render": "4" }[id];
+    icon.textContent = num;
+  }
+}
+
+function resetSteps() {
+  ["step-input","step-fetch","step-parse","step-render"].forEach(id => setStep(id, ""));
+}
+
+function setStatus(msg) {
+  document.getElementById("statusMsg").textContent = msg;
+}
+
+function showError(reason, detail, hints) {
+  const panel = document.getElementById("errorPanel");
+  document.getElementById("errReason").textContent = reason;
+  document.getElementById("errDetail").textContent = detail || "";
+  const hintList = document.getElementById("hintList");
+  hintList.innerHTML = "";
+  (hints || []).forEach(h => {
+    const div = document.createElement("div");
+    div.className = "hint";
+    div.textContent = h;
+    hintList.appendChild(div);
+  });
+  panel.classList.add("visible");
+}
+
+function hideError() {
+  document.getElementById("errorPanel").classList.remove("visible");
+}
+
+function diagnoseError(e, url) {
+  const msg = (e.message || "").toLowerCase();
+  const origin = (() => { try { return new URL(url).origin; } catch { return ""; } })();
+
+  if (msg.includes("failed to fetch") || msg.includes("networkerror") || msg.includes("load failed")) {
+    return {
+      reason: "プロキシサーバーに接続できませんでした",
+      detail: `エラー: ${e.message}\nプロキシ: ${PROXIES[currentProxy].url.replace(/\?.*/, "")}`,
+      hints: [
+        "インターネット接続を確認してください",
+        "しばらく待ってから再試行してください（プロキシの一時的な障害の可能性）",
+        "別のプロキシに切り替えて試してみてください"
+      ]
+    };
+  }
+
+  if (msg.includes("invalid url") || msg.includes("url") || url === "") {
+    return {
+      reason: "URLの形式が正しくありません",
+      detail: `入力値: "${url}"`,
+      hints: [
+        "https:// または http:// から始まるURLを入力してください",
+        "例: https://example.com"
+      ]
+    };
+  }
+
+  if (msg.includes("cors") || msg.includes("cross-origin")) {
+    return {
+      reason: "CORSエラー: クロスオリジンアクセスがブロックされました",
+      detail: `対象オリジン: ${origin}\nエラー: ${e.message}`,
+      hints: [
+        "プロキシを経由しているため通常は発生しないエラーです",
+        "対象サイトが特殊なセキュリティポリシーを設定している可能性があります"
+      ]
+    };
+  }
+
+  if (msg.includes("timeout") || msg.includes("aborted")) {
+    return {
+      reason: "タイムアウト: サーバーの応答が遅すぎます",
+      detail: `URL: ${url}\nエラー: ${e.message}`,
+      hints: [
+        "対象サイトが重い、またはダウンしている可能性があります",
+        "時間をおいて再試行してください"
+      ]
+    };
+  }
+
+  return {
+    reason: "予期しないエラーが発生しました",
+    detail: `${e.name}: ${e.message}${e.stack ? "\n\n" + e.stack.split("\n").slice(0,4).join("\n") : ""}`,
+    hints: [
+      "URLが正しいか確認してください",
+      "対象サイトが存在し、アクセス可能か確認してください"
+    ]
+  };
+}
+
+// ── YouTube helpers ──────────────────────────────────────────────
+function extractYouTubeId(url) {
+  // Handles: youtube.com/watch?v=ID, youtu.be/ID,
+  //          youtube.com/shorts/ID, youtube.com/embed/ID
+  try {
+    const u = new URL(url);
+    if (!/youtube\.com|youtu\.be/i.test(u.hostname)) return null;
+    if (u.hostname === "youtu.be") return u.pathname.slice(1).split(/[?&]/)[0] || null;
+    const v = u.searchParams.get("v");
+    if (v) return v;
+    const m = u.pathname.match(/\/(?:shorts|embed|v)\/([^/?&]+)/);
+    return m ? m[1] : null;
+  } catch { return null; }
+}
+
+function showYouTubeMode(videoId) {
+  document.getElementById("frameWrap").style.display = "none";
+  document.getElementById("ytPanel").classList.add("visible");
+  document.getElementById("ytVidId").textContent = videoId;
+  document.getElementById("ytFrame").src =
+    `https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&rel=0`;
+  ["step-input","step-fetch","step-parse"].forEach(id => setStep(id, "done"));
+  setStep("step-render", "done");
+  setStatus(`YouTube: ${videoId}`);
+  document.getElementById("goBtn").disabled = false;
+}
+
+function hideYouTubeMode() {
+  document.getElementById("ytPanel").classList.remove("visible");
+  document.getElementById("ytFrame").src = "";
+  document.getElementById("frameWrap").style.display = "";
+}
+
+// ────────────────────────────────────────────────────────────────
+async function loadPage(targetUrl) {
+  const urlInput = document.getElementById("url");
+  const url = (targetUrl || urlInput.value || "").trim();
+
+  if (!url) {
+    showError("URLが入力されていません", "", ["https:// から始まるURLを入力してください"]);
+    return;
+  }
+
+  hideError();
+  hideYouTubeMode();
+  resetSteps();
+  document.getElementById("goBtn").disabled = true;
+  document.getElementById("view").srcdoc = "";
+
+  // Step 1: URL validation
+  setStep("step-input", "active");
+  setStatus("URLを検証中...");
+  await tick();
+
+  let baseUrl;
+  try {
+    baseUrl = new URL(url);
+    if (!["http:", "https:"].includes(baseUrl.protocol)) throw new Error("http/https のみサポートしています");
+  } catch (e) {
+    setStep("step-input", "error");
+    setStatus("URL解析失敗");
+    showError("URLの形式が正しくありません", `入力値: "${url}"\nエラー: ${e.message}`, [
+      "https:// または http:// から始まるURLを入力してください"
+    ]);
+    document.getElementById("goBtn").disabled = false;
+    return;
+  }
+
+  urlInput.value = url;
+  setStep("step-input", "done");
+
+  // YouTube check — bypass proxy entirely
+  const ytId = extractYouTubeId(url);
+  if (ytId) {
+    showYouTubeMode(ytId);
+    return;
+  }
+
+  // Step 2: Fetch
+  setStep("step-fetch", "active");
+  setStatus(`フェッチ中: ${baseUrl.hostname} [${currentProxy}]`);
+  await tick();
+
+  let html;
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 20000);
+    const res = await fetch(getProxyUrl(url), { signal: controller.signal });
+    clearTimeout(timer);
+
+    if (!res.ok) {
+      throw new Error(`HTTPエラー ${res.status}: ${res.statusText}`);
+    }
+
+    html = await res.text();
+
+    if (!html || html.length < 10) {
+      throw new Error("空のレスポンスが返されました");
+    }
+
+    if (html.includes('"error"') && html.length < 500) {
+      let parsed;
+      try { parsed = JSON.parse(html); } catch {}
+      if (parsed?.error) throw new Error(`プロキシエラー: ${parsed.error}`);
+    }
+
+  } catch (e) {
+    setStep("step-fetch", "error");
+    setStatus("フェッチ失敗");
+    const diag = diagnoseError(e, url);
+    showError(diag.reason, diag.detail, diag.hints);
+    document.getElementById("goBtn").disabled = false;
+    return;
+  }
+
+  setStep("step-fetch", "done");
+  setStatus(`${(html.length / 1024).toFixed(1)} KB 取得完了`);
+
+  // Step 3: Parse & rewrite
+  setStep("step-parse", "active");
+  setStatus("HTMLを処理中...");
+  await tick();
+
+  let processedHtml;
+  try {
+    const parser = new DOMParser();
+    const doc = parser.parseFromString(html, "text/html");
+
+    // Rewrite relative URLs for various resource types
+    const attrMap = [
+      ["a[href]", "href"],
+      ["link[href]", "href"],
+      ["img[src]", "src"],
+      ["script[src]", "src"],
+      ["source[src]", "src"],
+      ["video[src]", "src"],
+      ["audio[src]", "src"],
+      ["iframe[src]", "src"],
+    ];
+
+    attrMap.forEach(([sel, attr]) => {
+      doc.querySelectorAll(sel).forEach(el => {
+        try {
+          const val = el.getAttribute(attr);
+          if (!val || val.startsWith("data:") || val.startsWith("javascript:") || val.startsWith("#")) return;
+          const abs = new URL(val, baseUrl).href;
+          el.setAttribute(attr, abs);
+        } catch {}
+      });
+    });
+
+    // Rewrite anchor links to use proxy navigation (event delegation — no inline onclick)
+    doc.querySelectorAll("a[href]").forEach(a => {
+      const href = a.getAttribute("href");
+      if (!href || href.startsWith("javascript:") || href.startsWith("#") || href.startsWith("mailto:") || href.startsWith("tel:")) return;
+      a.setAttribute("data-proxy-href", href);
+      a.removeAttribute("target");
+    });
+
+    // Inject navigation interceptor script
+    const script = doc.createElement("script");
+    script.textContent = `
+      document.addEventListener('click', function(e) {
+        var a = e.target.closest('a[data-proxy-href]');
+        if (!a) return;
+        e.preventDefault();
+        var href = a.getAttribute('data-proxy-href');
+        if (href) parent.loadPage(href);
+      });
+    `;
+    (doc.body || doc.documentElement).appendChild(script);
+
+    // Disable forms
+    doc.querySelectorAll("form").forEach(f => {
+      f.setAttribute("onsubmit", "event.preventDefault();return false;");
+    });
+
+    processedHtml = doc.documentElement.outerHTML;
+
+  } catch (e) {
+    setStep("step-parse", "error");
+    setStatus("HTML処理失敗");
+    showError("HTMLの解析中にエラーが発生しました", `${e.name}: ${e.message}`, [
+      "対象ページのHTML構造が特殊な可能性があります",
+      "別のURLで試してみてください"
+    ]);
+    document.getElementById("goBtn").disabled = false;
+    return;
+  }
+
+  setStep("step-parse", "done");
+
+  // Step 4: Render
+  setStep("step-render", "active");
+  setStatus("描画中...");
+  await tick();
+
+  try {
+    const iframe = document.getElementById("view");
+    iframe.srcdoc = processedHtml;
+
+    iframe.onload = () => {
+      setStep("step-render", "done");
+      setStatus(`表示完了 — ${baseUrl.hostname}`);
+      document.getElementById("goBtn").disabled = false;
+    };
+
+    iframe.onerror = () => {
+      setStep("step-render", "error");
+      setStatus("描画失敗");
+      showError("iframeの描画中にエラーが発生しました", "", [
+        "ページのコンテンツが原因でiframeがクラッシュした可能性があります"
+      ]);
+      document.getElementById("goBtn").disabled = false;
+    };
+
+  } catch (e) {
+    setStep("step-render", "error");
+    setStatus("描画失敗");
+    showError("描画に失敗しました", `${e.name}: ${e.message}`, []);
+    document.getElementById("goBtn").disabled = false;
+  }
+}
+
+function tick() {
+  return new Promise(r => setTimeout(r, 0));
+}
+
+document.getElementById("url").addEventListener("keydown", e => {
+  if (e.key === "Enter") loadPage();
+});
+</script>
+
+</body>
+</html>
